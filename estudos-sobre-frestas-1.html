@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estudos sobre frestas nº 1</title>
+<style>
+:root{--w:#151a2e;--l:#f3e9c6;--d:#a3a9c2}
+html,body{margin:0;height:100%;background:var(--w);color:var(--l);font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+header{position:fixed;left:20px;top:14px;pointer-events:none}
+h1{font:italic 400 clamp(20px,3vw,30px)/1.1 "Iowan Old Style",Palatino,Georgia,serif;margin:0}
+header p{margin:2px 0 0;color:var(--d);font-size:13px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 20px;color:var(--d);font-size:13px}
+button{font:inherit;color:var(--l);background:transparent;border:1px solid rgba(243,233,198,.5);border-radius:2px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--l);color:var(--w)}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--l);outline-offset:2px}
+#gate{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:var(--w)}
+#gate[hidden]{display:none}
+#gate p{max-width:46ch;margin:0}
+#gate h1{font-size:clamp(28px,6vw,48px)}
+details{max-width:46ch;text-align:left;color:var(--d);font-size:13px}
+details label{display:block;margin:6px 0}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Campo sonoro: mova o cursor ou use as setas do teclado"></canvas>
+<header><h1>Estudos sobre frestas nº 1</h1><p>Studies on cracks, no. 1</p></header>
+<div id="bar">
+  <button data-m="s" aria-pressed="true">só você</button>
+  <button data-m="o" aria-pressed="false">com outros visitantes</button>
+  <span>Mova o cursor, o dedo ou as setas. Quanto mais perto de uma fresta, mais ela abre; quanto mais rápido, mais ela oscila.</span>
+</div>
+<div id="gate">
+  <h1>Estudos sobre frestas nº 1</h1>
+  <p>Um campo sonoro com memória. Use fones. Você é o visitante: onde passa, o campo guarda um rastro, e as quatro frestas abrem e fecham conforme esse rastro.</p>
+  <details><summary>Usar minhas gravações</summary>
+    <p>Sem arquivos, a página usa texturas sintéticas. Para hospedar com os seus sons, coloque-os em <code>audio/</code> como automoveis.mp3, vozes.mp3, espacos.mp3 e passaros.mp3, ou escolha os arquivos aqui.</p>
+    <label>automóveis <input type="file" accept="audio/*"></label>
+    <label>vozes humanas <input type="file" accept="audio/*"></label>
+    <label>espaços expositivos <input type="file" accept="audio/*"></label>
+    <label>pássaros <input type="file" accept="audio/*"></label>
+  </details>
+  <button id="go">Entrar</button>
+</div>
+<script>
+const W=10,H=6,DX=.5,NX=20,NY=12,N=NX*NY,DT=.05,D=.25,TAU=4,S=1,SF=.8,SL=2,SA=3.5,K=10,EPS=.05,VMAX=.8;
+const NAMES=['automóveis','vozes humanas','espaços expositivos','pássaros'];
+const FILES=['automoveis','vozes','espacos','passaros'];
+const SP=[[1,.9],[W-1,.9],[W-1,H-.9],[1,H-.9]];
+const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+const gr=()=>(Math.random()+Math.random()+Math.random()+Math.random()-2)*1.7;
+const $=s=>document.querySelector(s);
+
+/* ---------- campo (advecção-difusão-decaimento numa grade 2D) ---------- */
+const cx=new Float32Array(N),cy=new Float32Array(N);
+for(let c=0;c<N;c++){cx[c]=(c%NX+.5)*DX;cy[c]=(Math.floor(c/NX)+.5)*DX}
+const WL=SP.map(([x,y])=>{const w=new Float32Array(N);let s=0;
+  for(let c=0;c<N;c++){w[c]=Math.exp(-((cx[c]-x)**2+(cy[c]-y)**2)/(2*SL*SL));s+=w[c]}
+  return w.map(v=>v/s)});
+let rho=new Float32Array(N),gains=[0,0,0,0],agit=[0,0,0,0],outros=false,walkers=[];
+const human={p:[5,3],v:[0,0],t:[5,3]};
+for(let i=0;i<4;i++){const a=Math.random()*6.283;walkers.push({p:[Math.random()*W,Math.random()*H],v:[.3*Math.cos(a),.3*Math.sin(a)]})}
+
+function step(){
+  const h=human,np=[h.p[0]+(h.t[0]-h.p[0])*.35,h.p[1]+(h.t[1]-h.p[1])*.35];
+  let vx=h.v[0]*.6+(np[0]-h.p[0])/DT*.4,vy=h.v[1]*.6+(np[1]-h.p[1])/DT*.4;
+  const sp=Math.hypot(vx,vy);if(sp>3){vx*=3/sp;vy*=3/sp}
+  h.v=[vx,vy];h.p=np;
+  if(outros)for(const a of walkers){
+    a.v=a.v.map(v=>v+gr()*.5*DT);
+    const r=Math.hypot(a.v[0],a.v[1]);if(r>VMAX)a.v=a.v.map(v=>v*VMAX/r);
+    a.p=a.p.map((p,i)=>p+a.v[i]*DT);
+    [W,H].forEach((L,i)=>{if(a.p[i]<0||a.p[i]>L){a.v[i]*=-1;a.p[i]=cl(a.p[i],0,L)}});
+  }
+  const vis=outros?[h,...walkers]:[h];
+  const den=new Float32Array(N).fill(EPS),ux=new Float32Array(N),uy=new Float32Array(N),src=new Float32Array(N),g=new Float32Array(N);
+  for(const k of vis){let s=0;
+    for(let c=0;c<N;c++){g[c]=Math.exp(-((cx[c]-k.p[0])**2+(cy[c]-k.p[1])**2)/(2*SF*SF));s+=g[c]}
+    for(let c=0;c<N;c++){den[c]+=g[c];ux[c]+=g[c]*k.v[0];uy[c]+=g[c]*k.v[1];src[c]+=S*g[c]/(s*DX*DX)}}
+  for(let c=0;c<N;c++){ux[c]/=den[c];uy[c]/=den[c]}
+  const dr=new Float32Array(N);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){
+    const c=j*NX+i,r=rho[c],e=rho[j*NX+Math.min(i+1,NX-1)],o=rho[j*NX+Math.max(i-1,0)],s2=rho[Math.min(j+1,NY-1)*NX+i],n=rho[Math.max(j-1,0)*NX+i];
+    dr[c]+=D*(e+o+s2+n-4*r)/(DX*DX)-r/TAU+src[c];
+    if(i<NX-1){const b=c+1,uf=.5*(ux[c]+ux[b]),F=uf*(uf>0?r:rho[b]);dr[c]-=F/DX;dr[b]+=F/DX}
+    if(j<NY-1){const b=c+NX,vf=.5*(uy[c]+uy[b]),F=vf*(vf>0?r:rho[b]);dr[c]-=F/DX;dr[b]+=F/DX}
+  }
+  for(let c=0;c<N;c++)rho[c]=Math.max(0,rho[c]+DT*dr[c]);
+  SP.forEach(([x,y],i)=>{
+    let rc=0;for(let c=0;c<N;c++)rc+=WL[i][c]*rho[c];
+    gains[i]=1-Math.exp(-K*rc);
+    let nu=0,de=EPS;
+    for(const k of vis){const w=Math.exp(-((k.p[0]-x)**2+(k.p[1]-y)**2)/(2*SA*SA));nu+=w*Math.hypot(k.v[0],k.v[1]);de+=w}
+    agit[i]=nu/de;
+  });
+  audioUpdate();
+}
+setInterval(step,DT*1000);
+
+/* ---------- áudio ---------- */
+let ctx=null;const lp=[],dry=[],mix=[],leaks=[],files=[];
+
+function synth(i){
+  const sr=ctx.sampleRate,n=sr*8,b=ctx.createBuffer(1,n,sr),d=b.getChannelData(0);let x=0,y=0;
+  for(let k=0;k<n;k++){const t=k/sr,w=Math.random()*2-1;
+    if(i==0){x=x*.985+w*.015;d[k]=x*(.6+.4*Math.sin(6.283*t/4))*8}
+    else if(i==1){const v=Math.max(0,Math.sin(6.283*2.5*t)*Math.sin(6.283*.875*t+1));let s=0;
+      for(const f of[180,420,900])s+=Math.sin(6.283*f*t+3*Math.sin(6.283*5*t));d[k]=s*v*.3+w*.01}
+    else if(i==2){y=y*.9+w*.1;d[k]=y*.4}
+  }
+  if(i==2)for(let t0=.5;t0<8;t0+=1.7+Math.random())for(let k=0;k<sr*.12;k++)d[Math.floor(t0*sr)+k]+=(Math.random()*2-1)*Math.exp(-k/(sr*.02))*.6;
+  if(i==3)for(let c=0;c<14;c++){const t0=Math.random()*7.5,f=2800+Math.random()*2000;
+    for(let k=0;k<sr*.18;k++){const u=k/(sr*.18);d[Math.floor(t0*sr)+k]+=Math.sin(6.283*f*(1+.4*u)*k/sr)*Math.sin(3.1416*u)*.3}}
+  return b;
+}
+
+async function start(){
+  ctx=new AudioContext();await ctx.resume();
+  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=12;comp.connect(ctx.destination);
+  for(let i=0;i<4;i++){
+    lp[i]=ctx.createBiquadFilter();lp[i].type='lowpass';lp[i].Q.value=.7;lp[i].frequency.value=300;
+    dry[i]=ctx.createGain();dry[i].gain.value=.12;mix[i]=ctx.createGain();
+    const p=ctx.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=2;p.rolloffFactor=.4;
+    if(p.positionX){p.positionX.value=SP[i][0];p.positionZ.value=SP[i][1]}else p.setPosition(SP[i][0],0,SP[i][1]);
+    lp[i].connect(dry[i]);dry[i].connect(mix[i]);mix[i].connect(p);p.connect(comp);
+  }
+  /* vazamento: cópias difusas, atrasadas e filtradas de cada canal nos vizinhos */
+  for(let i=0;i<4;i++)for(const j of[(i+1)%4,(i+3)%4]){
+    const dl=ctx.createDelay(1),f=ctx.createBiquadFilter(),g=ctx.createGain();
+    dl.delayTime.value=.12+Math.random()*.2;f.type='lowpass';f.frequency.value=700;g.gain.value=0;
+    lp[i].connect(dl);dl.connect(f);f.connect(g);g.connect(mix[j]);leaks.push([i,j,g]);
+  }
+  for(let i=0;i<4;i++){
+    let buf;
+    try{
+      const ab=files[i]?await files[i].arrayBuffer():await(await fetch('audio/'+FILES[i]+'.mp3')).arrayBuffer();
+      buf=await ctx.decodeAudioData(ab);
+    }catch(e){buf=synth(i)}
+    const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.connect(lp[i]);s.start(0,Math.random()*buf.duration*.5);
+  }
+}
+
+function audioUpdate(){
+  if(!ctx||!lp.length)return;
+  const t=ctx.currentTime,L=ctx.listener;
+  if(L.positionX){L.positionX.value=human.p[0];L.positionZ.value=human.p[1]}
+  for(let i=0;i<4;i++){
+    const j=2**((Math.random()*2-1)*Math.min(agit[i],1.5)*.8);
+    lp[i].frequency.setTargetAtTime(Math.min(12000,220*40**gains[i]*j),t,.2);
+    dry[i].gain.setTargetAtTime(.12+.88*gains[i],t,.25);
+  }
+  leaks.forEach(([i,j,g])=>g.gain.setTargetAtTime(.35*gains[i]*(1-gains[j]),t,.3));
+}
+
+/* ---------- desenho ---------- */
+const cv=$('#c');let sc,ox,oy,dpr;
+function rs(){dpr=devicePixelRatio||1;cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+  sc=Math.min(innerWidth/(W+1),(innerHeight-70)/(H+1));ox=(innerWidth-W*sc)/2;oy=(innerHeight-70-H*sc)/2+30}
+addEventListener('resize',rs);rs();
+const oc=document.createElement('canvas');oc.width=NX;oc.height=NY;
+const oq=oc.getContext('2d'),im=oq.createImageData(NX,NY);
+function draw(){
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,innerWidth,innerHeight);
+  c.fillStyle='#1b2142';c.fillRect(ox,oy,W*sc,H*sc);
+  for(let k=0;k<N;k++)im.data.set([243,233,198,Math.min(1,rho[k]/.15)*150],k*4);
+  oq.putImageData(im,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(oc,ox,oy,W*sc,H*sc);
+  c.strokeStyle='rgba(243,233,198,.25)';c.strokeRect(ox,oy,W*sc,H*sc);
+  SP.forEach(([x,y],i)=>{
+    const X=ox+x*sc,Y=oy+y*sc,g=gains[i];
+    c.save();c.shadowColor='#f3e9c6';c.shadowBlur=4+30*g;c.fillStyle='rgba(243,233,198,'+(.35+.65*g)+')';c.fillRect(X-2,Y-sc/2,4,sc);c.restore();
+    c.fillStyle='#f3e9c6';c.font='13px system-ui';c.textAlign='center';
+    const ly=i<2?Y+sc/2+16:Y-sc/2-22;
+    c.fillText(NAMES[i]+' · '+Math.round(g*100)+'%',X,ly);
+    c.strokeStyle='#f3e9c6';c.strokeRect(X-30,ly+6,60,3);c.fillRect(X-30,ly+6,60*g,3);
+  });
+  if(outros)for(const a of walkers){c.beginPath();c.arc(ox+a.p[0]*sc,oy+a.p[1]*sc,4,0,6.283);c.fillStyle='rgba(243,233,198,.55)';c.fill()}
+  c.beginPath();c.arc(ox+human.p[0]*sc,oy+human.p[1]*sc,9,0,6.283);c.lineWidth=2;c.strokeStyle='#f3e9c6';c.stroke();c.lineWidth=1;
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ---------- interação ---------- */
+const pt=e=>{human.t=[cl((e.clientX-ox)/sc,0,W),cl((e.clientY-oy)/sc,0,H)]};
+cv.onpointermove=pt;cv.onpointerdown=pt;
+addEventListener('keydown',e=>{
+  const d={ArrowLeft:[-.3,0],ArrowRight:[.3,0],ArrowUp:[0,-.3],ArrowDown:[0,.3]}[e.key];
+  if(d){human.t=[cl(human.t[0]+d[0],0,W),cl(human.t[1]+d[1],0,H)];e.preventDefault()}
+});
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+  outros=b.dataset.m=='o';
+  document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x==b));
+});
+document.querySelectorAll('input[type=file]').forEach((inp,i)=>inp.onchange=()=>{files[i]=inp.files[0]});
+$('#go').onclick=async()=>{$('#gate').hidden=true;await start()};
+</script>
+</body>
+</html>
