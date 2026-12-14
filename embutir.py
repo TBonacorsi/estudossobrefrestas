@@ -1,29 +1,24 @@
-# embutir.py -- embute no HTML exatamente as mesmas gravações para todes.
-#
-# Pasta de trabalho:
-#   estudos-sobre-frestas-1.html   (no gitHub vai aparecer como index.html e ajuste ENTRADA)
-#   audio/automoveis.mp3, vozes.mp3, espacos.mp3, passaros.mp3
-#
+
+# embutir.py -- Trabalho com a versão final das gravações
 # Uso:
 #   python3 embutir.py             -> grava o SHA-256 de cada arquivo no HTML.
-#                                     Publique o HTML junto da pasta audio/ (ex.: GitHub Pages).
 #                                     Se um arquivo faltar ou for diferente, a página não toca.
-#   python3 embutir.py --embutir   -> além do hash, coloca os sons dentro do próprio HTML
-#                                     (arquivo único, funciona offline, fica bem maior mas é o jeito).
+#   python3 embutir.py --embutir
+#                                    
 import base64, hashlib, json, sys
 
-ENTRADA = 'index.html'
-SAIDA   = 'index.html'
+ENTRADA = 'estudos-sobre-frestas-1.html'
+SAIDA   = 'index-final.html'
 EMBUTIR = '--embutir' in sys.argv
 
 NOMES = ['automóveis', 'vozes humanas', 'espaços expositivos', 'não identificados']
-ARQS  = ['EstudosAM', 'EstudosVZ', 'EstudosEE', 'EstudosNI']
-# Declaração de captura de cada tipologia:
+ARQS  = ['EstudoAM', 'EstudoVZ', 'EstudoEE', 'EstudoNI']
+# Declaração de captura de cada tipologia (aparece em "sobre as gravações"):
 INFO  = [
-    '[quem gravou, onde, quando, com qual equipamento, quantos trechos]',
-    '[quem gravou, onde, quando, com qual equipamento, quantos trechos]',
-    '[quem gravou, onde, quando, com qual equipamento, quantos trechos]',
-    '[quem gravou, onde, quando, com qual equipamento, quantos trechos]',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
 ]
 
 rec = []
