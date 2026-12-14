@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="pt-BR">
 <head>
@@ -19,6 +20,12 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid
 #cap{margin-left:auto;color:var(--d);font-size:13px}
 #cap[open]>div{position:fixed;right:20px;bottom:60px;width:min(46ch,90vw);max-height:50vh;overflow:auto;background:var(--w);border:1px solid rgba(243,233,198,.3);padding:8px 14px}
 #cap p{margin:8px 0}
+#gate{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:var(--w);overflow:auto}
+#gate[hidden]{display:none}
+#gate p{max-width:46ch;margin:0}
+#gate h1{font-size:clamp(28px,6vw,48px)}
+#gate details{max-width:46ch;text-align:left;color:var(--d);font-size:13px}
+#gate label{display:block;margin:6px 0}
 </style>
 </head>
 <body>
@@ -31,6 +38,19 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid
 <details id="cap"><summary>sobre as gravações</summary><div id="capl"></div></details>
 </div>
 <div id="hint">toque ou clique para abrir o som<small>use fones</small></div>
+<div id="gate" hidden>
+  <h1>Estudos sobre frestas nº 1</h1>
+  <p>Um campo sonoro com memória. Use fones. Você é o visitante: onde passa, o campo guarda um rastro, e as quatro frestas abrem e fecham conforme esse rastro.</p>
+  <details><summary>Usar minhas gravações</summary>
+    <p>Por padrão você ouve as gravações do estudo, as mesmas para todos. Com gravações suas, você ouve outra versão dele.</p>
+    <label>automóveis <input type="file" accept="audio/*"></label>
+    <label>vozes humanas <input type="file" accept="audio/*"></label>
+    <label>espaços expositivos <input type="file" accept="audio/*"></label>
+    <label>não identificados <input type="file" accept="audio/*"></label>
+  </details>
+  <details><summary>sobre as gravações</summary><div id="capg"></div></details>
+  <button id="go">Entrar</button>
+</div>
 <script>
 const W=10,H=6,DX=.5,NX=20,NY=12,N=NX*NY,DT=.05,D=.25,TAU=4,S=1,SF=.8,SL=2,SA=3.5,K=10,EPS=.05,VMAX=.8;
 const NAMES=['automóveis','vozes humanas','espaços expositivos','não identificados'];
@@ -40,7 +60,7 @@ const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gr=()=>(Math.random()+Math.random()+Math.random()+Math.random()-2)*1.7;
 const $=s=>document.querySelector(s);
 
-/* campo (advecção-difusão-decaimento numa disposição 2D) */
+/* campo */
 const cx=new Float32Array(N),cy=new Float32Array(N);
 for(let c=0;c<N;c++){cx[c]=(c%NX+.5)*DX;cy[c]=(Math.floor(c/NX)+.5)*DX}
 const WL=SP.map(([x,y])=>{const w=new Float32Array(N);let s=0;
@@ -89,8 +109,8 @@ setInterval(step,DT*1000);
 /* áudio */
 const REC=/*REC*/[]/*FIM*/;
 const TESTE=new URLSearchParams(location.search).has('teste');
-const R=REC.length?REC:FILES.map((f,i)=>({nome:NAMES[i],arquivo:' '+f+'.mp3',sha256:'',info:''}));
-let ctx=null;const lp=[],dry=[],mix=[],leaks=[];
+const R=REC.length?REC:FILES.map((f,i)=>({nome:NAMES[i],arquivo:f+'.mp3',sha256:'',info:'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.'}));
+let ctx=null;const lp=[],dry=[],mix=[],leaks=[],files=[];
 
 function synth(i){
   const sr=ctx.sampleRate,n=sr*8,b=ctx.createBuffer(1,n,sr),d=b.getChannelData(0);let x=0,y=0;
@@ -107,6 +127,7 @@ function synth(i){
 }
 
 async function carregar(i){
+  if(files[i])return ctx.decodeAudioData(await files[i].arrayBuffer());
   const r=R[i],resp=await fetch(r.dados||r.arquivo);
   if(!resp.ok)throw new Error('não encontrada: '+r.arquivo);
   const ab=await resp.arrayBuffer();
@@ -116,7 +137,7 @@ async function carregar(i){
   }
   return ctx.decodeAudioData(ab);
 }
-function erro(m){const h=$('#hint');h.classList.remove('off');h.textContent='Não foi possível carregar a gravação ('+m+'). O som foi desligado para não tocar o que não é a gravação.'}
+function erro(m){const h=$('#hint');h.hidden=false;h.classList.remove('off');h.textContent='Não foi possível carregar a gravação ('+m+'). O som foi desligado para não tocar o que não é a gravação.'}
 
 async function start(){
   ctx=new AudioContext();
@@ -192,10 +213,45 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
   outros=b.dataset.m=='o';
   document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x==b));
 });
-R.forEach(r=>{const p=document.createElement('p'),b=document.createElement('b');b.textContent=r.nome;p.append(b,document.createElement('br'),r.info||'[declarar a captura]');$('#capl').append(p)});
-start();
+const cap=el=>R.forEach(r=>{const p=document.createElement('p'),b=document.createElement('b');b.textContent=r.nome;p.append(b,document.createElement('br'),r.info||'[declarar a captura]');el.append(p)});
+cap($('#capl'));cap($('#capg'));
+const ANTESALA=new URLSearchParams(location.search).has('antesala');
 const unlock=()=>{ctx.resume();$('#hint').classList.add('off');['pointerdown','keydown','touchend'].forEach(t=>removeEventListener(t,unlock))};
-['pointerdown','keydown','touchend'].forEach(t=>addEventListener(t,unlock));
+if(ANTESALA){
+  $('#hint').hidden=true;$('#gate').hidden=false;
+  document.querySelectorAll('#gate input[type=file]').forEach((inp,i)=>inp.onchange=()=>{files[i]=inp.files[0]});
+  $('#go').onclick=async()=>{$('#gate').hidden=true;const p=start();ctx.resume();await p};
+}else{
+  start();
+  ['pointerdown','keydown','touchend'].forEach(t=>addEventListener(t,unlock));
+}
+
+/* REGISTRO ANÔNIMO DE USO (apague este bloco para desligar) */
+const ENDPOINT='https://script.google.com/macros/s/AKfycbyGKSfhQ_CjfhUvRaRlYtQxo103cXJYzXeWawO1fLggALBEyDxKmKgOveKToDlxzs_B/exec';  /* endereço que recebe os registros */
+const Q=new URLSearchParams(location.search);
+if(!Q.has('semregistro')&&!TESTE){
+  const LOG={id:Math.random().toString(36).slice(2,10),ini:new Date().toISOString(),visivel:0,ativo:0,som:0,dist:0,g:[0,0,0,0],n:0};
+  let ult=Date.now(),ant=[human.p[0],human.p[1]];
+  ['pointermove','pointerdown','keydown','touchstart'].forEach(t=>addEventListener(t,()=>{ult=Date.now()},{passive:true}));
+  setInterval(()=>{if(document.hidden)return;LOG.visivel++;if(Date.now()-ult<10000)LOG.ativo++;if(ctx&&ctx.state==='running')LOG.som++},1000);
+  setInterval(()=>{if(document.hidden)return;LOG.dist+=Math.hypot(human.p[0]-ant[0],human.p[1]-ant[1]);ant=[human.p[0],human.p[1]];gains.forEach((g,i)=>LOG.g[i]+=g);LOG.n++},50);
+  const salvar=fim=>{
+    const r={id:LOG.id,ini:LOG.ini,fim:new Date().toISOString(),visivel:LOG.visivel,ativo:LOG.ativo,som:LOG.som,dist:+LOG.dist.toFixed(1),gMed:LOG.g.map(v=>+(v/Math.max(1,LOG.n)).toFixed(3)),modo:outros?'com outros':'só você',antesala:ANTESALA,propria:files.length>0};
+    try{const a=JSON.parse(localStorage.getItem('frestas.registros')||'[]').filter(x=>x.id!==r.id);a.push(r);localStorage.setItem('frestas.registros',JSON.stringify(a))}catch(e){}
+    if(fim&&ENDPOINT&&r.visivel>3&&navigator.sendBeacon)navigator.sendBeacon(ENDPOINT,JSON.stringify(r));
+  };
+  setInterval(()=>salvar(false),15000);
+  addEventListener('pagehide',()=>salvar(true));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)salvar(true)});
+  const aviso='Esta página registra, de forma anônima, quanto tempo você ficou e por onde passou (sem nome, e-mail ou outro dado pessoal). Para desligar, acrescente ?semregistro ao endereço.';
+  [$('#capl'),$('#capg')].forEach(el=>{const p=document.createElement('p');p.textContent=aviso;el.append(p)});
+}
+if(Q.has('registro')){
+  let a=[];try{a=JSON.parse(localStorage.getItem('frestas.registros')||'[]')}catch(e){}
+  const csv='id,inicio,fim,visivel_s,ativo_s,som_s,percurso,g_medio,modo,antesala,gravacoes_proprias\n'+a.map(r=>[r.id,r.ini,r.fim,r.visivel,r.ativo,r.som,r.dist,r.gMed.join(';'),r.modo,r.antesala,r.propria].join(',')).join('\n');
+  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));l.download='registros-frestas.csv';
+  l.textContent='baixar registros deste navegador ('+a.length+')';Object.assign(l.style,{position:'fixed',left:'20px',top:'70px',color:'#f3e9c6'});document.body.append(l);
+}
 </script>
 </body>
 </html>
