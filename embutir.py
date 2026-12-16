@@ -15,10 +15,10 @@ NOMES = ['automóveis', 'vozes humanas', 'espaços expositivos', 'não identific
 ARQS  = ['EstudoAM', 'EstudoVZ', 'EstudoEE', 'EstudoNI']
 # Declaração de captura de cada tipologia (aparece em "sobre as gravações"):
 INFO  = [
-    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
-    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
-    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
-    'Gravado por Fernanda Vaidergorn, com um iPhone 16, em 4 de maio de 2026, no MAC, em São Paulo.',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16E, em uma tarde de visita ao MAC, em São Paulo (2 de julho de 2026).',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16E, em uma tarde de visita ao MAC, em São Paulo (2 de julho de 2026).',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16E, em uma tarde de visita ao MAC, em São Paulo (2 de julho de 2026).',
+    'Gravado por Fernanda Vaidergorn, com um iPhone 16E, em uma tarde de visita ao MAC, em São Paulo (2 de julho de 2026).',
 ]
 
 rec = []
