@@ -226,8 +226,8 @@ if(ANTESALA){
   ['pointerdown','keydown','touchend'].forEach(t=>addEventListener(t,unlock));
 }
 
-/* REGISTRO ANÔNIMO DE USO (apague este bloco para desligar) */
-const ENDPOINT='https://script.google.com/macros/s/AKfycbyGKSfhQ_CjfhUvRaRlYtQxo103cXJYzXeWawO1fLggALBEyDxKmKgOveKToDlxzs_B/exec';  /* endereço que recebe os registros */
+/* Registro anônimo de uso (pra desligar basta tirar esse bloco) */
+const ENDPOINT='https://script.google.com/macros/s/AKfycbyGKSfhQ_CjfhUvRaRlYtQxo103cXJYzXeWawO1fLggALBEyDxKmKgOveKToDlxzs_B/exec';  /* endereço que recebe os registros direto no meu drive */
 const Q=new URLSearchParams(location.search);
 if(!Q.has('semregistro')&&!TESTE){
   const LOG={id:Math.random().toString(36).slice(2,10),ini:new Date().toISOString(),visivel:0,ativo:0,som:0,dist:0,g:[0,0,0,0],n:0};
